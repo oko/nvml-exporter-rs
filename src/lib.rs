@@ -205,7 +205,7 @@ impl Metrics {
 
 fn gather(ctx: Arc<Context>) -> Result<(), NvmlError> {
     let now = SystemTime::now();
-    debug!("starting NVML gather at {}", chrono::Utc::now().format("%c").to_string());
+    debug!("starting NVML gather at {}", jiff::Timestamp::now());
 
     let exporter_version = std::env!("CARGO_PKG_VERSION");
     ctx.metrics.gv_exporter.with_label_values(&[exporter_version]).set(1.);
