@@ -289,7 +289,9 @@ fn gather(ctx: Arc<Context>) -> Result<(), NvmlError> {
                 Ok(mem) => {
                     ctx.metrics.gv_memory_info.with_label_values(&[dev_idx_str, dev_uuid, "free"]).set(mem.free as f64);
                     ctx.metrics.gv_memory_info.with_label_values(&[dev_idx_str, dev_uuid, "total"]).set(mem.total as f64);
-                    ctx.metrics.gv_memory_info.with_label_values(&[dev_idx_str, dev_uuid, "used"]).set(mem.used as f64);
+                    // nvml-wrapper reads nvmlMemory_v2_t, where "used" excludes reserved memory.
+                    // Add reserved memory back so the metric keeps the nvmlMemory_t (v1) meaning.
+                    ctx.metrics.gv_memory_info.with_label_values(&[dev_idx_str, dev_uuid, "used"]).set(mem.used.saturating_add(mem.reserved) as f64);
                 }
                 Err(e) => warn!("error fetching current memory info: {:?}", e),
             };
