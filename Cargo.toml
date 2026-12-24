@@ -2,6 +2,12 @@
 name = "nvml-exporter-rs"
 version = "0.0.6"
 edition = "2021"
+description = "Prometheus exporter for NVIDIA GPU metrics from NVML"
+license = "MIT"
+repository = "https://github.com/oko/nvml-exporter-rs"
+readme = "README.md"
+keywords = ["prometheus", "exporter", "nvml", "nvidia", "gpu"]
+categories = ["command-line-utilities"]
 
 [lib]
 name = "nvml_exporter"
