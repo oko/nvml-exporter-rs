@@ -24,6 +24,6 @@ clap = "~4"
 futures = "~0.3"
 warp = { version = "0.4", features = ["server"] }
 log = "~0.4"
-stderrlog = "0.6"
-chrono = "~0.4"
+stderrlog = { version = "0.6", default-features = false }
+jiff = { version = "0.2", default-features = false, features = ["std"] }
 universal-service = "~0.1"
