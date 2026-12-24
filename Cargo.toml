@@ -18,7 +18,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1.0.71"
 nvml-wrapper = "~0.9"
-prometheus = "~0.13"
+prometheus = "0.14"
 tokio = { version = "~1", features = ["full"] }
 clap = "~4"
 futures = "~0.3"
