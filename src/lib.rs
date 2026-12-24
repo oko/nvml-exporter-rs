@@ -34,7 +34,6 @@ use prometheus::Encoder;
 use prometheus::Gauge;
 use prometheus::GaugeVec;
 use prometheus::TextEncoder;
-use stderrlog;
 use tokio::task::JoinSet;
 use warp::Filter;
 
@@ -42,7 +41,10 @@ use crate::str_helpers::*;
 
 mod str_helpers;
 
-pub fn server_setup(args: Vec<String>) -> (Vec<(SocketAddr, Receiver<()>)>, Vec<Sender<()>>, Options) {
+/// A listen address and the channel that tells its server to shut down.
+pub type Bind = (SocketAddr, Receiver<()>);
+
+pub fn server_setup(args: Vec<String>) -> (Vec<Bind>, Vec<Sender<()>>, Options) {
     let matches = Command::new("nvml-exporter-rs")
         .version("0.0.1")
         .about("Prometheus exporter for NVIDIA GPU NVML metrics")
@@ -53,7 +55,7 @@ pub fn server_setup(args: Vec<String>) -> (Vec<(SocketAddr, Receiver<()>)>, Vec<
                 .value_name("SOCKET_ADDRESS")
                 .help("listen address")
                 .action(ArgAction::Append)
-                .default_values(&["[::]:9996", "0.0.0.0:9996"]),
+                .default_values(["[::]:9996", "0.0.0.0:9996"]),
         )
         .arg(Arg::new("throttle-reasons").long("throttle-reasons").action(ArgAction::SetTrue))
         .arg(Arg::new("verbosity").short('v').action(ArgAction::Count))
@@ -93,11 +95,11 @@ struct Context {
     opts: Options,
 }
 
-pub async fn serve(binds: Vec<(SocketAddr, Receiver<()>)>, opts: Options) {
+pub async fn serve(binds: Vec<Bind>, opts: Options) {
     let ctx = Arc::new(Context {
         metrics: Metrics::new().unwrap(),
         nvml: Nvml::init().unwrap(),
-        opts: opts.clone(),
+        opts,
     });
 
     let mut set = JoinSet::new();
@@ -302,22 +304,20 @@ fn gather(ctx: Arc<Context>) -> Result<(), NvmlError> {
              * Only the "current" clock series seems to pull on @oko's RTX 3000 series card
              */
             for cid in &[ClockId::Current, ClockId::TargetAppClock, ClockId::DefaultAppClock, ClockId::CustomerMaxBoost] {
-                let cid_str = clock_id_str(cid.clone());
+                let cid_str = clock_id_str(*cid);
                 for ctype in &[Clock::Graphics, Clock::Memory, Clock::SM, Clock::Video] {
-                    let ctype_str = clock_type_str(ctype.clone());
-                    let clock = device.clock(ctype.clone(), cid.clone());
-                    if clock.is_ok() {
+                    let ctype_str = clock_type_str(*ctype);
+                    if let Ok(clock) = device.clock(*ctype, *cid) {
                         if cfg!(debug_assertions) {
                             trace!("got metrics for clock ID {:?} and type {:?}", cid, ctype);
                         }
-                        set_gv!(ctx.metrics.gv_clock, &[dev_idx_str, dev_uuid, cid_str, ctype_str], clock.unwrap() as f64);
+                        set_gv!(ctx.metrics.gv_clock, &[dev_idx_str, dev_uuid, cid_str, ctype_str], clock as f64);
                     }
-                    let aclock = device.clock(ctype.clone(), cid.clone());
-                    if aclock.is_ok() {
+                    if let Ok(aclock) = device.clock(*ctype, *cid) {
                         if cfg!(debug_assertions) {
                             trace!("got metrics for applications clock ID {:?} and type {:?}", cid, ctype);
                         }
-                        set_gv!(ctx.metrics.gv_applications_clock, &[dev_idx_str, dev_uuid, cid_str, ctype_str], aclock.unwrap() as f64);
+                        set_gv!(ctx.metrics.gv_applications_clock, &[dev_idx_str, dev_uuid, cid_str, ctype_str], aclock as f64);
                     }
                 }
             }
@@ -369,7 +369,7 @@ fn gather(ctx: Arc<Context>) -> Result<(), NvmlError> {
                         ] {
                             for ecc in [EccCounter::Aggregate, EccCounter::Volatile] {
                                 for err in [MemoryError::Corrected, MemoryError::Uncorrected] {
-                                    match device.memory_error_counter(err.clone(), ecc.clone(), loc.clone()) {
+                                    match device.memory_error_counter(err, ecc, loc) {
                                         Ok(ct) => ctx
                                             .metrics
                                             .gv_memory_error_counters
