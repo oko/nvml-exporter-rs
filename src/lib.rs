@@ -101,7 +101,7 @@ pub async fn serve(binds: Vec<(SocketAddr, Receiver<()>)>, opts: Options) {
     });
 
     let mut set = JoinSet::new();
-    binds.into_iter().for_each(|(addr, recv)| {
+    for (addr, recv) in binds {
         let ctx = ctx.clone();
         let routes = warp::any().map(move || {
             let ctx = ctx.clone();
@@ -117,13 +117,13 @@ pub async fn serve(binds: Vec<(SocketAddr, Receiver<()>)>, opts: Options) {
             String::from_utf8(buffer).unwrap()
         });
 
-        let (addr, server) = warp::serve(routes).bind_with_graceful_shutdown(addr, async move {
+        let server = warp::serve(routes).bind(addr).await.graceful(async move {
             recv.await.ok();
-            warn!("gracefully shutting down exporter on {}", addr.to_string());
+            warn!("gracefully shutting down exporter on {}", addr);
         });
         info!("starting server on {}", addr);
-        set.spawn(server);
-    });
+        set.spawn(server.run());
+    }
 
     let mut results: Vec<_> = Vec::with_capacity(set.len());
     while let Some(res) = set.join_next().await {
