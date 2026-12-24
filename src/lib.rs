@@ -46,7 +46,7 @@ pub type Bind = (SocketAddr, Receiver<()>);
 
 pub fn server_setup(args: Vec<String>) -> (Vec<Bind>, Vec<Sender<()>>, Options) {
     let matches = Command::new("nvml-exporter-rs")
-        .version("0.0.1")
+        .version(env!("CARGO_PKG_VERSION"))
         .about("Prometheus exporter for NVIDIA GPU NVML metrics")
         .arg(
             Arg::new("listen")
